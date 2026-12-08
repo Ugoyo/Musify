@@ -49,7 +49,7 @@ def center(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-BLOCKERS = {"isn't responding": "Wait", "Check for Updates?": "No"}
+BLOCKERS = {"isn't responding": "Close app", "Check for Updates?": "No"}
 
 
 def clear_blockers(ns):
@@ -101,6 +101,7 @@ def playback_state():
     return m
 
 
+time.sleep(30)  # let the freshly booted system settle (launcher ANRs otherwise)
 adb("install", "-r", "-g", APK)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 time.sleep(12)
