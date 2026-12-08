@@ -35,7 +35,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-github-debug.apk "$HOME/after.apk"
       - name: Build upstream master (before)
         run: |
-          git fetch --depth=1 https://github.com/gokadzev/Musify.git master
+          git fetch --depth=1 https://github.com/gokadzev/Musify.git refs/heads/master
           git worktree add "$HOME/before-src" FETCH_HEAD
           cd "$HOME/before-src"
           flutter pub get
