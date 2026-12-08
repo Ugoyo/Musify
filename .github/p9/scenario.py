@@ -125,6 +125,29 @@ def files(prefix):
     print(prefix, "app_flutter:", as_app("ls -la app_flutter app_flutter/tracks app_flutter/Musify app_flutter/Musify/tracks"), flush=True)
 
 
+def system_backup(prefix):
+    """Runs Android's backup with the local transport (25 MB quota, like the
+    cloud) while 30 MB of downloads sit in Musify/tracks, then lists what
+    the backup holds."""
+    as_app("dd if=/dev/zero of=app_flutter/Musify/tracks/p9Big.m4a bs=1048576 count=30")
+    adb("shell", "bmgr", "enable", "true", check=False)
+    adb("shell", "bmgr", "transport", "com.android.localtransport/.LocalTransport", check=False)
+    adb("logcat", "-c", check=False)
+    out = adb("shell", "bmgr", "backupnow", PKG, check=False)
+    print(prefix, "bmgr:", out.strip(), flush=True)
+    log = adb("logcat", "-d", "-s", "BackupManagerService:*", "PFTBT:*", "FullBackup:*", "LocalTransport:*", check=False)
+    print(prefix, "backup log:", "
+".join(l for l in log.splitlines() if PKG in l or "uota" in l)[-3000:], flush=True)
+    listing = adb("shell", f"tar -tvf /data/cache/backup/1/_full/{PKG} 2>&1 | grep -E 'hive|tracks' | head -20", check=False)
+    print(prefix, "backup holds:", listing, flush=True)
+    adb("shell", f"rm -rf /data/cache/backup/1/_full/{PKG}", check=False)
+    as_app("rm -f app_flutter/Musify/tracks/p9Big.m4a")
+
+
+adb("root", check=False)
+time.sleep(5)
+adb("wait-for-device")
+
 # 1. A 10.6.x install: boxes and downloads directly in app_flutter/.
 adb("install", "-r", "-g", BEFORE)
 as_app("mkdir -p app_flutter/tracks")
@@ -140,9 +163,11 @@ files("legacy")
 launch()
 library("before")
 files("before")
+system_backup("before")
 
 # 3. Update to the fix: the library and downloads are back.
 adb("install", "-r", "-g", AFTER)
 launch()
 library("after")
 files("after")
+system_backup("after")
