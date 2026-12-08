@@ -180,7 +180,11 @@ if os.environ.get("P8_SEARCH") == "1":
     adb("shell", "input", "keyevent", "111")
     time.sleep(1)
     shot("search-song")
-    tap("Monitored")
+    hit = max(
+        (n for n in nodes() if "monitored" in label(n).lower() and n.get("class") != "android.widget.EditText"),
+        key=lambda n: center(n)[1],
+    )
+    adb("shell", "input", "tap", *map(str, center(hit)))
     time.sleep(8)
     shot("search-song-playing")
     print("media session states:", playback_state(), flush=True)
