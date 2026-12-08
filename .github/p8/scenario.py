@@ -49,10 +49,29 @@ def center(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+BLOCKERS = {"isn't responding": "Wait", "Check for Updates?": "No"}
+
+
+def clear_blockers(ns):
+    """Answers system ANR dialogs and the first-run update prompt."""
+    labels = [label(n) for n in ns]
+    for trigger, answer in BLOCKERS.items():
+        if any(trigger.lower() in l.lower() for l in labels):
+            for n in ns:
+                if label(n).strip().lower() == answer.lower():
+                    adb("shell", "input", "tap", *map(str, center(n)))
+                    time.sleep(1.5)
+                    return True
+    return False
+
+
 def find(text, timeout=20, scroll=False):
     end = time.time() + timeout
     while time.time() < end:
-        for n in nodes():
+        ns = nodes()
+        if clear_blockers(ns):
+            continue
+        for n in ns:
             if text.lower() in label(n).lower():
                 return n
         if scroll:
@@ -82,13 +101,10 @@ adb("install", "-r", "-g", APK)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 time.sleep(12)
 dump_texts()
-# Dismiss a possible update or announcement dialog.
-for n in nodes():
-    if n.get("class", "").endswith("Button") and any(
-        w in label(n).lower() for w in ("cancel", "later", "close", "dismiss")
-    ):
-        adb("shell", "input", "tap", *map(str, center(n)))
-        time.sleep(1)
+for _ in range(5):
+    if not clear_blockers(nodes()):
+        break
+dump_texts()
 
 # 1. Connect from Settings.
 tap("Settings")
