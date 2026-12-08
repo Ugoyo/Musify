@@ -142,6 +142,41 @@ void main() {
       expect(songs.last.containsKey('duration'), isFalse);
     });
 
+    test('searches albums and songs with search3', () async {
+      final client = SubsonicClient(
+        _server,
+        httpClient: MockClient((request) async {
+          expect(request.url.pathSegments.last, 'search3.view');
+          expect(request.url.queryParameters['query'], 'hand shake');
+          expect(request.url.queryParameters['artistCount'], '0');
+          return _ok({
+            'searchResult3': {
+              'album': [
+                {'id': 'al-1', 'name': 'Night Packets', 'artist': 'Trio'},
+              ],
+              'song': [
+                {'id': 'tr-1', 'title': 'Handshake', 'duration': 40},
+              ],
+            },
+          });
+        }),
+      );
+      final result = await client.search('hand shake');
+      expect(result.albums.single['title'], 'Night Packets');
+      expect(result.albums.single['image'], isNull);
+      expect(result.songs.single['ytid'], 'subsonic:tr-1');
+    });
+
+    test('an empty search result is not an error', () async {
+      final client = SubsonicClient(
+        _server,
+        httpClient: MockClient((_) async => _ok({'searchResult3': {}})),
+      );
+      final result = await client.search('nothing');
+      expect(result.albums, isEmpty);
+      expect(result.songs, isEmpty);
+    });
+
     test('reports the server error and flags bad credentials', () async {
       final client = SubsonicClient(
         _server,

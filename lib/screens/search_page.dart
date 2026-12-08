@@ -30,10 +30,12 @@ import 'package:musify/database/radio_stations.db.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
 import 'package:musify/models/radio_model.dart';
+import 'package:musify/screens/music_server_page.dart';
 import 'package:musify/services/common_services.dart';
 import 'package:musify/services/data_manager.dart';
 import 'package:musify/services/playlists_manager.dart';
 import 'package:musify/services/router_service.dart';
+import 'package:musify/services/subsonic_service.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
 import 'package:musify/widgets/artist_bar.dart';
@@ -69,6 +71,8 @@ class _SearchResults {
     this.albums = const [],
     this.playlists = const [],
     this.radios = const [],
+    this.serverSongs = const [],
+    this.serverAlbums = const [],
   });
 
   final List<dynamic> songs;
@@ -77,12 +81,18 @@ class _SearchResults {
   final List<dynamic> playlists;
   final List<RadioStation> radios;
 
+  /// Matches from the user's own music server, when one is connected.
+  final List<Map<String, dynamic>> serverSongs;
+  final List<Map<String, dynamic>> serverAlbums;
+
   bool get isEmpty =>
       songs.isEmpty &&
       artists.isEmpty &&
       albums.isEmpty &&
       playlists.isEmpty &&
-      radios.isEmpty;
+      radios.isEmpty &&
+      serverSongs.isEmpty &&
+      serverAlbums.isEmpty;
 
   _SearchResults copyWith({
     List<dynamic>? songs,
@@ -90,6 +100,8 @@ class _SearchResults {
     List<dynamic>? albums,
     List<dynamic>? playlists,
     List<RadioStation>? radios,
+    List<Map<String, dynamic>>? serverSongs,
+    List<Map<String, dynamic>>? serverAlbums,
   }) {
     return _SearchResults(
       songs: songs ?? this.songs,
@@ -97,6 +109,8 @@ class _SearchResults {
       albums: albums ?? this.albums,
       playlists: playlists ?? this.playlists,
       radios: radios ?? this.radios,
+      serverSongs: serverSongs ?? this.serverSongs,
+      serverAlbums: serverAlbums ?? this.serverAlbums,
     );
   }
 }
@@ -234,8 +248,27 @@ class _SearchPageState extends State<SearchPage> {
       const [],
     );
 
+    final server = subsonicClient;
+    final serverFuture = server == null
+        ? null
+        : _guard<
+            ({
+              List<Map<String, dynamic>> albums,
+              List<Map<String, dynamic>> songs,
+            })?
+          >('music server', () => server.search(query), null);
+
     // Each section appears as soon as its own request finishes.
     await Future.wait([
+      if (serverFuture != null)
+        serverFuture.then(
+          (v) => update(
+            (r) => r.copyWith(
+              serverSongs: v?.songs ?? const [],
+              serverAlbums: v?.albums ?? const [],
+            ),
+          ),
+        ),
       artistsFuture.then((v) => update((r) => r.copyWith(artists: v))),
       songsFuture.then((v) => update((r) => r.copyWith(songs: v))),
       albumsFuture.then((v) => update((r) => r.copyWith(albums: v))),
@@ -386,6 +419,28 @@ class _SearchPageState extends State<SearchPage> {
     return Column(
       key: const ValueKey('results'),
       children: [
+        ..._section<Map<String, dynamic>>(
+          title: l10n.musicServerSongs,
+          icon: FluentIcons.server_24_regular,
+          color: primaryColor,
+          items: results.serverSongs,
+          itemBuilder: (song, index, borderRadius) => MusicServerSongBar(
+            results.serverSongs,
+            index,
+            borderRadius: borderRadius,
+          ),
+        ),
+        ..._section<Map<String, dynamic>>(
+          title: l10n.musicServerAlbums,
+          icon: FluentIcons.server_24_regular,
+          color: primaryColor,
+          items: results.serverAlbums,
+          itemBuilder: (album, index, borderRadius) => MusicServerAlbumBar(
+            album,
+            basePath: NavigationManager.searchPath,
+            borderRadius: borderRadius,
+          ),
+        ),
         ..._section<Map<String, dynamic>>(
           title: l10n.artists,
           icon: FluentIcons.person_24_filled,

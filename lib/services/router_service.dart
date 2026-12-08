@@ -234,7 +234,11 @@ class NavigationManager {
                 state: state,
               );
             },
-            routes: [_artistRoute(), _albumRoute()],
+            routes: [
+              _artistRoute(),
+              _albumRoute(),
+              _musicServerAlbumRoute(path: 'server/album'),
+            ],
           ),
         ],
       ),
@@ -275,19 +279,7 @@ class NavigationManager {
                   child: const MusicServerLibraryPage(),
                   state: state,
                 ),
-                routes: [
-                  GoRoute(
-                    path: 'album',
-                    pageBuilder: (context, state) => _pushPage(
-                      child: MusicServerAlbumPage(
-                        album: Map<String, dynamic>.from(
-                          _extraAsMap(state.extra) ?? const {},
-                        ),
-                      ),
-                      state: state,
-                    ),
-                  ),
-                ],
+                routes: [_musicServerAlbumRoute()],
               ),
             ],
           ),
@@ -379,6 +371,17 @@ class NavigationManager {
 
   /// A release opened from an artist page. YouTube Music browses a release the
   /// way it browses a playlist, so the playlist page shows it as it is.
+  /// One album of the user's music server; the album map comes as `extra`.
+  GoRoute _musicServerAlbumRoute({String path = 'album'}) => GoRoute(
+    path: path,
+    pageBuilder: (context, state) => _pushPage(
+      child: MusicServerAlbumPage(
+        album: Map<String, dynamic>.from(_extraAsMap(state.extra) ?? const {}),
+      ),
+      state: state,
+    ),
+  );
+
   GoRoute _albumRoute() {
     return GoRoute(
       path: 'album/:albumId',

@@ -208,6 +208,24 @@ class SubsonicClient {
     return _list((body['album'] as Map?)?['song']).map(songFromJson).toList();
   }
 
+  /// Albums and tracks matching [query] (Subsonic `search3`).
+  Future<
+    ({List<Map<String, dynamic>> albums, List<Map<String, dynamic>> songs})
+  >
+  search(String query, {int albumCount = 10, int songCount = 20}) async {
+    final body = await _call('search3', {
+      'query': query,
+      'artistCount': '0',
+      'albumCount': '$albumCount',
+      'songCount': '$songCount',
+    });
+    final result = body['searchResult3'] as Map?;
+    return (
+      albums: _list(result?['album']).map(_albumFromJson).toList(),
+      songs: _list(result?['song']).map(songFromJson).toList(),
+    );
+  }
+
   Map<String, dynamic> _albumFromJson(Map<String, dynamic> json) {
     final cover = json['coverArt']?.toString();
     return {

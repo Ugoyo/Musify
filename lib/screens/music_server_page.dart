@@ -27,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/constants/app_constants.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/main.dart';
+import 'package:musify/services/router_service.dart';
 import 'package:musify/services/subsonic_service.dart';
 import 'package:musify/utilities/app_utils.dart';
 import 'package:musify/utilities/flutter_toast.dart';
@@ -247,20 +248,10 @@ class _MusicServerLibraryPageState extends State<MusicServerLibraryPage> {
                 child: Spinner(),
               );
             }
-            final album = _albums[i];
-            final artist = album['artist'].toString();
-            return CustomBar(
-              key: ValueKey(album['id']),
-              album['title'].toString(),
-              FluentIcons.album_24_regular,
-              description: artist.isEmpty ? null : artist,
-              leading: PlaylistArtwork(
-                playlistArtwork: album['image'],
-                size: 52,
-                cubeIcon: FluentIcons.album_24_regular,
-              ),
+            return MusicServerAlbumBar(
+              _albums[i],
+              basePath: NavigationManager.libraryPath,
               borderRadius: getItemBorderRadius(i, _albums.length),
-              onTap: () => context.push('/library/server/album', extra: album),
             );
           },
         ),
@@ -290,15 +281,6 @@ class _MusicServerAlbumPageState extends State<MusicServerAlbumPage> {
     final client = subsonicClient;
     if (client == null) return const [];
     return client.getAlbumSongs(widget.album['id'].toString());
-  }
-
-  void _play(List<Map<String, dynamic>> songs, int index) {
-    unawaited(
-      audioHandler.playPlaylistSong(
-        playlist: {'title': widget.album['title'], 'list': List<Map>.of(songs)},
-        songIndex: index,
-      ),
-    );
   }
 
   @override
@@ -331,30 +313,103 @@ class _MusicServerAlbumPageState extends State<MusicServerAlbumPage> {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: FilledButton.icon(
-                    onPressed: () => _play(songs, 0),
+                    onPressed: () => playMusicServerSongs(
+                      songs,
+                      0,
+                      title: widget.album['title']?.toString(),
+                    ),
                     icon: const Icon(FluentIcons.play_24_filled),
                     label: Text(l10n.play),
                   ),
                 );
               }
-              final song = songs[i - 1];
-              final artist = song['artist'].toString();
-              return CustomBar(
-                key: ValueKey(song['ytid']),
-                song['title'].toString(),
-                FluentIcons.music_note_2_24_regular,
-                description: artist.isEmpty ? null : artist,
-                leading: SongArtworkWidget(
-                  size: 52,
-                  metadata: mapToMediaItem(song),
-                ),
+              return MusicServerSongBar(
+                songs,
+                i - 1,
+                title: widget.album['title']?.toString(),
                 borderRadius: getItemBorderRadius(i - 1, songs.length),
-                onTap: () => _play(songs, i - 1),
               );
             },
           );
         },
       ),
+    );
+  }
+}
+
+/// Plays [songs] from [index]; the list becomes the queue.
+void playMusicServerSongs(
+  List<Map<String, dynamic>> songs,
+  int index, {
+  String? title,
+}) {
+  unawaited(
+    audioHandler.playPlaylistSong(
+      playlist: {'title': ?title, 'list': List<Map>.of(songs)},
+      songIndex: index,
+    ),
+  );
+}
+
+/// A server track. Tapping it plays [songs] from [index].
+class MusicServerSongBar extends StatelessWidget {
+  const MusicServerSongBar(
+    this.songs,
+    this.index, {
+    super.key,
+    this.title,
+    this.borderRadius = BorderRadius.zero,
+  });
+
+  final List<Map<String, dynamic>> songs;
+  final int index;
+  final String? title;
+  final BorderRadius borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = songs[index];
+    final artist = song['artist'].toString();
+    return CustomBar(
+      key: ValueKey(song['ytid']),
+      song['title'].toString(),
+      FluentIcons.music_note_2_24_regular,
+      description: artist.isEmpty ? null : artist,
+      leading: SongArtworkWidget(size: 52, metadata: mapToMediaItem(song)),
+      borderRadius: borderRadius,
+      onTap: () => playMusicServerSongs(songs, index, title: title),
+    );
+  }
+}
+
+/// A server album; opens `<basePath>/server/album`.
+class MusicServerAlbumBar extends StatelessWidget {
+  const MusicServerAlbumBar(
+    this.album, {
+    super.key,
+    required this.basePath,
+    this.borderRadius = BorderRadius.zero,
+  });
+
+  final Map<String, dynamic> album;
+  final String basePath;
+  final BorderRadius borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final artist = album['artist'].toString();
+    return CustomBar(
+      key: ValueKey(album['id']),
+      album['title'].toString(),
+      FluentIcons.album_24_regular,
+      description: artist.isEmpty ? null : artist,
+      leading: PlaylistArtwork(
+        playlistArtwork: album['image'],
+        size: 52,
+        cubeIcon: FluentIcons.album_24_regular,
+      ),
+      borderRadius: borderRadius,
+      onTap: () => context.push('$basePath/server/album', extra: album),
     );
   }
 }
