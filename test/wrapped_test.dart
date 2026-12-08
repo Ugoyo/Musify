@@ -102,8 +102,9 @@ void main() {
       await service.flush();
       service.addListenedTime(const Duration(seconds: 90));
       await service.flush();
-      service.endPlay();
-      service.addListenedTime(const Duration(seconds: 999));
+      service
+        ..endPlay()
+        ..addListenedTime(const Duration(seconds: 999));
 
       final box = Hive.lazyBox(ListeningLogService.boxName);
       expect(box.keys, ['2026-12-08']);
