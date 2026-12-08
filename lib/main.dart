@@ -310,7 +310,10 @@ Future<void> initialisation() async {
     await FilePaths.ensureDirectoriesExist();
 
     Hive.init(applicationDirPath);
-    await recoverLegacyStorage(oldDir: documentsDir, newDir: applicationDirPath);
+    await recoverLegacyStorage(
+      oldDir: documentsDir,
+      newDir: applicationDirPath,
+    );
 
     await Future.wait([
       Hive.openBox('settings'),
