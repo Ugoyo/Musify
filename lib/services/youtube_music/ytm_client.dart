@@ -91,16 +91,16 @@ class YtmClient {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) '
       'Gecko/20100101 Firefox/140.0';
 
-  /// The web client names its version after its build date; one from
-  /// yesterday is always a version YouTube currently serves.
-  String get clientVersion {
-    final day = _now().toUtc().subtract(const Duration(days: 1));
-    final date =
-        '${day.year}'
-        '${day.month.toString().padLeft(2, '0')}'
-        '${day.day.toString().padLeft(2, '0')}';
-    return '1.$date.01.00';
-  }
+  /// A web client version YouTube accepts. The one the signed-in page used
+  /// is preferred; the fallback is one the maintained clients use.
+  static const fallbackClientVersion = '1.20260707.12.00';
+
+  String get clientVersion => session.clientVersion ?? fallbackClientVersion;
+
+  /// What the web player sends as signature timestamp when it has not read
+  /// the player script: days since the epoch, minus one (as ytmusicapi).
+  int get signatureTimestamp =>
+      _now().toUtc().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay - 1;
 
   Map<String, String> headers({bool json = true}) {
     final sapisid = session.sapisid;
@@ -121,6 +121,7 @@ class YtmClient {
       'X-YouTube-Client-Version': clientVersion,
       'User-Agent': userAgent,
       'Accept': '*/*',
+      'X-Goog-Api-Format-Version': '1',
       if (json) 'Content-Type': 'application/json',
       if (pageId != null) 'X-Goog-PageId': pageId,
     };
@@ -133,6 +134,7 @@ class YtmClient {
         'clientName': clientName,
         'clientVersion': clientVersion,
         'hl': 'en',
+        'gl': 'US',
         'visitorData': session.visitorData,
       },
       'user': {
@@ -236,6 +238,9 @@ class YtmClient {
   Future<Uri> playbackStatsUrl(String videoId) async {
     final response = await post('player', {
       'videoId': videoId,
+      'playbackContext': {
+        'contentPlaybackContext': {'signatureTimestamp': signatureTimestamp},
+      },
       'contentCheckOk': true,
       'racyCheckOk': true,
     });
@@ -248,7 +253,10 @@ class YtmClient {
       final why = status is Map
           ? '${status['status']}: ${status['reason'] ?? ''}'
           : 'no playability status';
-      throw YtmPermanentException('No playback tracking for $videoId ($why)');
+      final signedIn = loggedInParam(response) ?? 'unknown';
+      throw YtmPermanentException(
+        'No playback tracking for $videoId ($why, logged_in=$signedIn)',
+      );
     }
     return url;
   }
@@ -291,22 +299,26 @@ Uri historyPingUrl(Uri baseUrl, {required String cpn}) {
 
 /// Whether a response says YouTube saw no signed-in user. Absent data
 /// counts as signed in: only an explicit `logged_in=0` is trusted.
-bool isLoggedOutResponse(Map<String, dynamic> response) {
+bool isLoggedOutResponse(Map<String, dynamic> response) =>
+    loggedInParam(response) == '0';
+
+/// The `logged_in` tracking parameter of a response, if it has one.
+String? loggedInParam(Map<String, dynamic> response) {
   final context = response['responseContext'];
-  if (context is! Map) return false;
+  if (context is! Map) return null;
   final services = context['serviceTrackingParams'];
-  if (services is! List) return false;
+  if (services is! List) return null;
   for (final service in services) {
     if (service is! Map) continue;
     final params = service['params'];
     if (params is! List) continue;
     for (final param in params) {
       if (param is Map && param['key'] == 'logged_in') {
-        return param['value']?.toString() == '0';
+        return param['value']?.toString();
       }
     }
   }
-  return false;
+  return null;
 }
 
 Map<String, dynamic>? findActiveAccountHeader(dynamic node) {

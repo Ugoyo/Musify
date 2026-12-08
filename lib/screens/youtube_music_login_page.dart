@@ -42,6 +42,7 @@ const _readPageConfig = '''
   return JSON.stringify({
     visitorData: c.VISITOR_DATA || null,
     dataSyncId: c.DATASYNC_ID || null,
+    clientVersion: c.INNERTUBE_CLIENT_VERSION || null,
     sessionIndex: c.SESSION_INDEX == null ? null : String(c.SESSION_INDEX)
   });
 })();
@@ -112,6 +113,7 @@ class _YoutubeMusicLoginPageState extends State<YoutubeMusicLoginPage> {
         visitorData: visitorData,
         sessionIndex: config['sessionIndex']?.toString(),
         dataSyncId: config['dataSyncId']?.toString(),
+        clientVersion: config['clientVersion']?.toString(),
       );
       signedIn = true;
     } catch (e, stackTrace) {
