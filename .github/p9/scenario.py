@@ -122,7 +122,9 @@ def library(prefix):
 
 
 def files(prefix):
-    print(prefix, "app_flutter:", as_app("ls -la app_flutter app_flutter/tracks app_flutter/Musify app_flutter/Musify/tracks"), flush=True)
+    for d in ("app_flutter", "app_flutter/tracks", "app_flutter/Musify", "app_flutter/Musify/tracks"):
+        out = adb("shell", "run-as", PKG, "ls", "-la", d, check=False)
+        print(prefix, d + ":", out, flush=True)
 
 
 def system_backup(prefix):
