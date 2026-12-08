@@ -78,11 +78,11 @@ save search
 tap "Show menu" || true; sleep 2
 shot menu-exclude
 save menu-exclude
-tap "use SponsorBlock on this song" || true; sleep 1
+tap "Skip SponsorBlock" || true; sleep 1
 shot toast-excluded
 sleep 3
 tap "Show menu" || true; sleep 2
 shot menu-include
 save menu-include
-tap "Use SponsorBlock on this song" || true; sleep 1
+tap "Use SponsorBlock" || true; sleep 1
 shot toast-included
