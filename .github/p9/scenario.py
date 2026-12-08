@@ -20,8 +20,19 @@ os.makedirs(SHOTS, exist_ok=True)
 
 
 def adb(*args, check=True, stdin=None):
-    return subprocess.run(["adb", *args], check=check, capture_output=True,
-                          text=stdin is None, stdin=stdin).stdout
+    r = subprocess.run(["adb", *args], capture_output=True, text=stdin is None, stdin=stdin)
+    if check and r.returncode != 0:
+        raise SystemExit(f"adb {args} failed: {r.stdout} {r.stderr}")
+    return r.stdout
+
+
+def push_as_app(local, remote):
+    """Copies a file into the app's private folder through /data/local/tmp."""
+    tmp = "/data/local/tmp/" + os.path.basename(remote)
+    adb("push", local, tmp)
+    adb("shell", "chmod", "644", tmp)
+    adb("shell", "run-as", PKG, "cp", tmp, remote)
+    adb("shell", "rm", tmp)
 
 
 def shot(name):
@@ -48,7 +59,7 @@ def center(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-BLOCKERS = {"isn't responding": "Wait", "Check for Updates?": "No"}
+BLOCKERS = {"isn't responding": "Close app", "Check for Updates?": "No"}
 
 
 def clear_blockers(ns):
@@ -56,7 +67,7 @@ def clear_blockers(ns):
     for trigger, answer in BLOCKERS.items():
         if any(trigger.lower() in l.lower() for l in labels):
             for n in ns:
-                if label(n).strip().lower() == answer.lower():
+                if label(n).strip().lower() == answer.lower() and "?" not in label(n):
                     adb("shell", "input", "tap", *map(str, center(n)))
                     time.sleep(1.5)
                     return True
@@ -131,6 +142,7 @@ def system_backup(prefix):
     """Runs Android's backup with the local transport (25 MB quota, like the
     cloud) while 30 MB of downloads sit in Musify/tracks, then lists what
     the backup holds."""
+    as_app("mkdir -p app_flutter/Musify/tracks")
     as_app("dd if=/dev/zero of=app_flutter/Musify/tracks/p9Big.m4a bs=1048576 count=30")
     adb("shell", "bmgr", "enable", "true", check=False)
     adb("shell", "bmgr", "transport", "com.android.localtransport/.LocalTransport", check=False)
@@ -149,15 +161,15 @@ adb("root", check=False)
 time.sleep(5)
 adb("wait-for-device")
 
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1", check=False)
+
 # 1. A 10.6.x install: boxes and downloads directly in app_flutter/.
 adb("install", "-r", "-g", BEFORE)
 as_app("mkdir -p app_flutter/tracks")
 for path in glob.glob(f"{FIXTURE}/*.hive"):
-    with open(path, "rb") as f:
-        as_app(f"cat > app_flutter/{os.path.basename(path)}", stdin=f)
+    push_as_app(path, f"app_flutter/{os.path.basename(path)}")
 for i in (1, 2, 3):
-    with open(f"{FIXTURE}/tone.m4a", "rb") as f:
-        as_app(f"cat > app_flutter/tracks/p9TestSong{i}.m4a", stdin=f)
+    push_as_app(f"{FIXTURE}/tone.m4a", f"app_flutter/tracks/p9TestSong{i}.m4a")
 files("legacy")
 
 # 2. Update straight to the current release code: empty library.
@@ -167,7 +179,8 @@ files("before")
 system_backup("before")
 
 # 3. Update to the fix: the library and downloads are back.
-adb("install", "-r", "-g", AFTER)
+adb("shell", "am", "force-stop", PKG)
+print("install after:", adb("install", "-r", "-g", AFTER), flush=True)
 launch()
 library("after")
 files("after")
