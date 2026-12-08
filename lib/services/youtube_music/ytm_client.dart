@@ -244,7 +244,11 @@ class YtmClient {
     }
     final url = playbackStatsBaseUrl(response);
     if (url == null) {
-      throw YtmPermanentException('No playback tracking for $videoId');
+      final status = response['playabilityStatus'];
+      final why = status is Map
+          ? '${status['status']}: ${status['reason'] ?? ''}'
+          : 'no playability status';
+      throw YtmPermanentException('No playback tracking for $videoId ($why)');
     }
     return url;
   }
