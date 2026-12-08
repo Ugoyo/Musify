@@ -2,7 +2,7 @@
 name: subsonic-library CI
 on:
   push:
-    branches: [ci/subsonic-library]
+    branches: ['ci/subsonic-*']
   workflow_dispatch:
 
 jobs:
@@ -60,7 +60,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 .github/p8/scenario.py build/app/outputs/flutter-apk/app-github-debug.apk "$ND_PW"
+          script: P8_SEARCH=1 python3 .github/p8/scenario.py build/app/outputs/flutter-apk/app-github-debug.apk "$ND_PW"
       - if: always()
         uses: actions/upload-artifact@v5
         with:

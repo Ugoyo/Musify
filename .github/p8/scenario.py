@@ -151,4 +151,38 @@ states = playback_state()
 print("media session states:", states, flush=True)
 if "PLAYING" not in states and "3" not in states:
     raise SystemExit("playback did not start")
+
+# 4. Search (feat/subsonic-search only).
+def search(query):
+    box = next(n for n in nodes() if n.get("class") == "android.widget.EditText")
+    adb("shell", "input", "tap", *map(str, center(box)))
+    time.sleep(0.5)
+    adb("shell", "input", "keyevent", "123")  # end of field
+    for _ in range(20):
+        adb("shell", "input", "keyevent", "67")  # backspace
+    adb("shell", "input", "text", query)
+    adb("shell", "input", "keyevent", "66")  # enter
+
+
+if os.environ.get("P8_SEARCH") == "1":
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(1.5)
+    tap("Search")
+    search("Night")
+    find("Albums on your server", timeout=30)
+    time.sleep(4)
+    adb("shell", "input", "keyevent", "111")
+    time.sleep(1)
+    shot("search-album")
+    search("Monitored")
+    find("Songs on your server", timeout=30)
+    time.sleep(4)
+    adb("shell", "input", "keyevent", "111")
+    time.sleep(1)
+    shot("search-song")
+    tap("Monitored")
+    time.sleep(8)
+    shot("search-song-playing")
+    print("media session states:", playback_state(), flush=True)
+
 print("SCENARIO OK", flush=True)
