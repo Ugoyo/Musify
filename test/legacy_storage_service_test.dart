@@ -82,10 +82,11 @@ void main() {
     await recover();
 
     final user = await Hive.openBox('user');
-    expect(
-      (user.get('likedSongs') as List).map((song) => song['ytid']),
-      ['new', 'both', 'old'],
-    );
+    expect((user.get('likedSongs') as List).map((song) => song['ytid']), [
+      'new',
+      'both',
+      'old',
+    ]);
     expect(user.get('searchHistory'), ['old query']);
     final settings = await Hive.openBox('settings');
     expect(settings.get('themeMode'), 'dark');
@@ -96,7 +97,9 @@ void main() {
   test('runs only once', () async {
     await recover();
     await Hive.close();
-    await writeBox(oldDir, 'user', {'searchHistory': ['late']});
+    await writeBox(oldDir, 'user', {
+      'searchHistory': ['late'],
+    });
 
     await recover();
 
