@@ -1,0 +1,33 @@
+# Fork-only CI for feat/annual-wrapped (never part of the upstream PR).
+name: annual-wrapped CI
+on:
+  push:
+    branches: [ci/annual-wrapped]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '17.x'
+      - name: Resolve Flutter version
+        run: |
+          echo "FLUTTER_VERSION=$(sed -n 's/^  flutter: \^*//p' pubspec.yaml)" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter pub get
+      - run: flutter analyze .
+      - run: |
+          dart format --output=none --set-exit-if-changed lib/screens/wrapped_page.dart lib/services/listening_log_service.dart lib/utilities/wrapped_utils.dart lib/utilities/recap_share.dart test/wrapped_test.dart
+      - run: flutter test
+      - run: flutter build apk --debug --flavor github
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Musify-annual-wrapped-debug.apk
+          path: build/app/outputs/flutter-apk/app-github-debug.apk
