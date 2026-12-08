@@ -68,5 +68,5 @@ adb shell am force-stop $PKG
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 sleep 20
 tap_text "Listening stats" && sleep 4 && shot 02-time-machine
-tap_text "Your $year Wrapped" && sleep 1 && shot 03-time-machine-entry
+tap_text "Your $year Wrapped" && sleep 8 && shot 03-time-machine-entry
 exit 0
