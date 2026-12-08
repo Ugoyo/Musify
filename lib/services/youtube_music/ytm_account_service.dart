@@ -140,6 +140,7 @@ class YtmAccountService {
     required String visitorData,
     String? sessionIndex,
     String? dataSyncId,
+    String? clientVersion,
   }) async {
     var candidate = YtmSession(
       cookie: cookie,
@@ -150,6 +151,9 @@ class YtmAccountService {
       dataSyncId: (dataSyncId == null || dataSyncId.isEmpty)
           ? null
           : dataSyncId,
+      clientVersion: (clientVersion == null || clientVersion.isEmpty)
+          ? null
+          : clientVersion,
     );
     if (candidate.sapisid == null) {
       throw const YtmAuthException('The sign-in left no session cookie');

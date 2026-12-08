@@ -163,7 +163,8 @@ void main() {
       expect(headers['X-Goog-Visitor-Id'], 'visitor');
       expect(headers['X-Goog-PageId'], 'page');
       expect(client.context()['user'], containsPair('onBehalfOfUser', 'page'));
-      expect(client.clientVersion, '1.20231113.01.00');
+      expect(client.clientVersion, YtmClient.fallbackClientVersion);
+      expect(headers['X-Goog-Api-Format-Version'], '1');
     });
 
     test('the stats URL must be a YouTube stats endpoint', () {
@@ -208,7 +209,12 @@ void main() {
       );
       await client.addToHistory('dQw4w9WgXcQ');
       expect(requests, hasLength(2));
-      expect(jsonDecode(requests[0].body)['videoId'], 'dQw4w9WgXcQ');
+      final body = jsonDecode(requests[0].body);
+      expect(body['videoId'], 'dQw4w9WgXcQ');
+      expect(
+        body['playbackContext']['contentPlaybackContext']['signatureTimestamp'],
+        isA<int>(),
+      );
       expect(requests[1].method, 'GET');
       expect(requests[1].url.host, 's.youtube.com');
       expect(requests[1].headers['Cookie'], _cookie);

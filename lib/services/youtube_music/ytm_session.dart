@@ -41,6 +41,7 @@ class YtmSession {
     this.accountName,
     this.accountEmail,
     this.accountHandle,
+    this.clientVersion,
   });
 
   factory YtmSession.fromJson(Map<String, dynamic> json) => YtmSession(
@@ -51,6 +52,7 @@ class YtmSession {
     accountName: json['accountName'] as String?,
     accountEmail: json['accountEmail'] as String?,
     accountHandle: json['accountHandle'] as String?,
+    clientVersion: json['clientVersion'] as String?,
   );
 
   /// The `Cookie` header for music.youtube.com.
@@ -69,6 +71,9 @@ class YtmSession {
   final String? accountName;
   final String? accountEmail;
   final String? accountHandle;
+
+  /// `ytcfg.INNERTUBE_CLIENT_VERSION` of the signed-in page.
+  final String? clientVersion;
 
   /// The brand account (channel) id, when the session acts as one. Requests
   /// must then name it, or YouTube files the activity under nobody.
@@ -97,6 +102,7 @@ class YtmSession {
     accountName: accountName ?? this.accountName,
     accountEmail: accountEmail ?? this.accountEmail,
     accountHandle: accountHandle ?? this.accountHandle,
+    clientVersion: clientVersion,
   );
 
   Map<String, dynamic> toJson() => {
@@ -107,6 +113,7 @@ class YtmSession {
     if (accountName != null) 'accountName': accountName,
     if (accountEmail != null) 'accountEmail': accountEmail,
     if (accountHandle != null) 'accountHandle': accountHandle,
+    if (clientVersion != null) 'clientVersion': clientVersion,
   };
 
   String encode() => jsonEncode(toJson());
