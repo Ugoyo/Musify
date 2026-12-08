@@ -30,7 +30,7 @@ const songs = [
 
 void main() {
   test('seed', () async {
-    Hive.init(Platform.environment['SEED_OUT']!);
+    Hive.init(Platform.environment['SEED_OUT']);
     final log = await Hive.openLazyBox(ListeningLogService.boxName);
     final user = await Hive.openBox('user');
     final now = DateTime.now();
