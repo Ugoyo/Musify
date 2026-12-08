@@ -651,13 +651,27 @@ class _Artwork extends StatelessWidget {
     final image = song['image']?.toString();
     if (image == null) return placeholder;
 
+    // YouTube's 4:3 thumbnails letterbox a 16:9 frame: zoom past the black
+    // bands so the cover fills the square.
+    final isLetterboxed =
+        image.contains('ytimg.com') &&
+        image.contains('default.jpg') &&
+        !image.contains('maxresdefault');
     return ClipRRect(
       borderRadius: BorderRadius.circular(size / 10),
       child: CachedNetworkImage(
         imageUrl: image,
         width: size,
         height: size,
-        fit: BoxFit.cover,
+        imageBuilder: (_, provider) => Transform.scale(
+          scale: isLetterboxed ? 4 / 3 : 1,
+          child: Image(
+            image: provider,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+          ),
+        ),
         placeholder: (_, _) => SizedBox.square(dimension: size),
         errorWidget: (_, _, _) => placeholder,
       ),

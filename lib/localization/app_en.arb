@@ -337,20 +337,24 @@
   "@wrappedPlays": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
   "@wrappedPlaysSummary": {
     "placeholders": {
       "plays": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "artists": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
