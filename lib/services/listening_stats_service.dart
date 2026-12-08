@@ -25,6 +25,7 @@ import 'package:hive_ce/hive_ce.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:musify/main.dart' show logger;
 import 'package:musify/services/data_manager.dart';
+import 'package:musify/services/listening_log_service.dart';
 import 'package:musify/services/local_sync/sync_security.dart';
 import 'package:musify/services/settings_manager.dart';
 import 'package:musify/utilities/listening_stats_utils.dart';
@@ -234,6 +235,11 @@ class ListeningStatsService {
     if (!_sessionQualified) {
       if (_sessionListened >= qualifiedPlaybackThreshold(_sessionDuration)) {
         _sessionQualified = true;
+        listeningLogService.startPlay(
+          song,
+          now: now,
+          listened: _sessionListened,
+        );
         recordListening(
           song,
           _sessionListened,
@@ -245,6 +251,7 @@ class ListeningStatsService {
       return;
     }
 
+    listeningLogService.addListenedTime(listenedDuration);
     recordListening(
       song,
       listenedDuration,
@@ -285,6 +292,7 @@ class ListeningStatsService {
       recordListeningSessionProgress(wasPlaying: wasPlaying);
     }
 
+    listeningLogService.endPlay();
     _sessionSong = null;
     _sessionSongId = null;
     _sessionDuration = null;
@@ -359,6 +367,7 @@ class ListeningStatsService {
     );
     cleared['syncResetId'] = SyncSecurity.randomToken(16);
     _stats = cleared;
+    await listeningLogService.clear();
     await deleteData('user', storageKey);
     // Persist the cleared map last so an in-flight checkpoint flush can't
     // resurrect the deleted stats (skipped if a new recording replaced _stats).
@@ -380,6 +389,7 @@ class ListeningStatsService {
   /// Writes pending stats to disk if anything changed since the last write.
   /// Called at playback checkpoints and when the app is backgrounded/closed.
   Future<void> flush() async {
+    await listeningLogService.flush();
     await _persist();
   }
 
