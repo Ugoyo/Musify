@@ -146,6 +146,10 @@ def system_backup(prefix):
     as_app("dd if=/dev/zero of=app_flutter/Musify/tracks/p9Big.m4a bs=1048576 count=30")
     adb("shell", "bmgr", "enable", "true", check=False)
     adb("shell", "bmgr", "transport", "com.android.localtransport/.LocalTransport", check=False)
+    print(prefix, "sizes (KB):", adb("shell", "run-as", PKG, "du", "-k", "-d", "2", ".", check=False), flush=True)
+    # A debug build unpacks its Dart kernel (tens of MB) into
+    # app_flutter/flutter_assets; release builds have no such folder.
+    as_app("rm -rf app_flutter/flutter_assets")
     adb("logcat", "-c", check=False)
     out = adb("shell", "bmgr", "backupnow", PKG, check=False)
     print(prefix, "bmgr:", out.strip(), flush=True)
