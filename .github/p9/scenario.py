@@ -136,8 +136,7 @@ def system_backup(prefix):
     out = adb("shell", "bmgr", "backupnow", PKG, check=False)
     print(prefix, "bmgr:", out.strip(), flush=True)
     log = adb("logcat", "-d", "-s", "BackupManagerService:*", "PFTBT:*", "FullBackup:*", "LocalTransport:*", check=False)
-    print(prefix, "backup log:", "
-".join(l for l in log.splitlines() if PKG in l or "uota" in l)[-3000:], flush=True)
+    print(prefix, "backup log:", chr(10).join(l for l in log.splitlines() if PKG in l or "uota" in l)[-3000:], flush=True)
     listing = adb("shell", f"tar -tvf /data/cache/backup/1/_full/{PKG} 2>&1 | grep -E 'hive|tracks' | head -20", check=False)
     print(prefix, "backup holds:", listing, flush=True)
     adb("shell", f"rm -rf /data/cache/backup/1/_full/{PKG}", check=False)
