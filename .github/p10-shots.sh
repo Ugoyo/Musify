@@ -71,8 +71,7 @@ tap "OK" || adb shell input keyevent 4; sleep 2
 # 2. Song menu: exclude a song, then include it again.
 adb shell input keyevent 4; sleep 2
 tap "Search" || true; sleep 2
-dump
-tap "Search" 2 || true
+adb shell input tap 540 411; sleep 2
 adb shell input text "gangnam%sstyle"; adb shell input keyevent 66; sleep 10
 shot search
 save search
