@@ -41,6 +41,12 @@ jobs:
           flutter pub get
           flutter build apk --debug --flavor github
           cp build/app/outputs/flutter-apk/app-github-debug.apk "$HOME/before.apk"
+      - name: Sign both APKs with the same key
+        run: |
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in "$HOME/before.apk" "$HOME/after.apk"; do
+            "$SIGNER" sign --ks ~/.android/debug.keystore --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android "$apk"
+          done
       - name: Legacy fixture
         run: |
           mkdir -p "$HOME/fixture"
