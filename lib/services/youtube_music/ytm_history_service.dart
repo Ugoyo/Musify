@@ -137,6 +137,7 @@ class YtmHistoryService {
 
   List<PendingPlay>? _queue;
   Future<void>? _flushing;
+  bool _flushAgain = false;
   Timer? _retryTimer;
   Timer? _checkTimer;
   final _subscriptions = <StreamSubscription<dynamic>>[];
@@ -220,9 +221,30 @@ class YtmHistoryService {
 
   /// Sends the waiting plays, oldest first, until the queue is empty or a
   /// failure says to stop for now.
-  Future<void> flush() => _flushing ??= _flush().whenComplete(() {
-    _flushing = null;
-  });
+  ///
+  /// A call while a flush is running makes it go round once more, since the
+  /// running one may have decided not to send before things changed (signed
+  /// in again, offline mode ended).
+  Future<void> flush() {
+    final running = _flushing;
+    if (running != null) {
+      _flushAgain = true;
+      return running;
+    }
+    return _flushing = _flushUntilSettled();
+  }
+
+  Future<void> _flushUntilSettled() async {
+    try {
+      do {
+        _flushAgain = false;
+        await _flush();
+        // After a network failure, wait for the scheduled retry instead.
+      } while (_flushAgain && !(_retryTimer?.isActive ?? false));
+    } finally {
+      _flushing = null;
+    }
+  }
 
   Future<void> _flush() async {
     // Offline mode means no network use at all: plays wait for it to end.
