@@ -30,6 +30,12 @@ jobs:
         with:
           name: Musify-ytm-history-debug.apk
           path: build/app/outputs/flutter-apk/app-github-debug.apk
+      # Lighter for a slow local emulator: AOT-compiled, x86_64 only.
+      - run: flutter build apk --profile --flavor github --target-platform android-x64
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Musify-ytm-history-profile-x64.apk
+          path: build/app/outputs/flutter-apk/app-github-profile.apk
 
   desktop:
     strategy:
