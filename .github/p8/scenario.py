@@ -66,6 +66,8 @@ def clear_blockers(ns):
 
 
 def find(text, timeout=20, scroll=False):
+    if scroll:
+        timeout = max(timeout, 60)
     end = time.time() + timeout
     while time.time() < end:
         ns = nodes()
@@ -75,7 +77,9 @@ def find(text, timeout=20, scroll=False):
             if text.lower() in label(n).lower():
                 return n
         if scroll:
-            adb("shell", "input", "swipe", "540", "1700", "540", "900", "400")
+            adb("shell", "input", "swipe", "540", "1600", "540", "1200", "600")
+            time.sleep(1)
+            continue
         time.sleep(1)
     dump_texts()
     raise SystemExit(f"not found: {text}")
