@@ -16,7 +16,9 @@ jobs:
         run: |
           dart format --output=none --set-exit-if-changed lib/utilities/sponsor_block_utils.dart lib/services/common_services.dart lib/services/settings_manager.dart lib/screens/settings_page.dart lib/widgets/song_bar.dart lib/services/audio_service.dart test/sponsor_block_test.dart
       - run: flutter analyze .
+        if: always()
       - run: flutter test
+        if: always()
   shots:
     runs-on: ubuntu-latest
     steps:
