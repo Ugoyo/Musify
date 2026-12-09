@@ -140,7 +140,7 @@ def import_track():
     time.sleep(3)
     shot("picker")
     try:
-        tap("Clair de Lune", timeout=8)
+        target = find("Clair de Lune", timeout=8)
     except LookupError:
         tap("Show roots")
         shot("picker-roots")
@@ -151,14 +151,17 @@ def import_track():
             except LookupError:
                 pass
         try:
-            tap("Music", timeout=6)
+            tap("Music", timeout=6, last=True)
         except LookupError:
             pass
-        tap("Clair de Lune")
-    try:
-        tap("Select", timeout=3)
-    except LookupError:
-        pass
+        target = find("Clair de Lune")
+    # A plain tap opens the audio preview: long-press selects, then "Select".
+    x, y = center(target)
+    adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
+    time.sleep(2)
+    shot("picker-selected")
+    tap("Select", timeout=10, last=True)
+    time.sleep(3)
     find("Debussy", timeout=20)
     time.sleep(2)
     shot("local-files-list")
