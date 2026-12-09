@@ -25,24 +25,20 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
-import 'package:musify/services/listening_log_service.dart';
+import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/router_service.dart';
 import 'package:musify/utilities/listening_stats_utils.dart';
 import 'package:musify/utilities/recap_share.dart';
 import 'package:musify/utilities/wrapped_utils.dart';
 import 'package:musify/widgets/no_artwork_cube.dart';
-import 'package:musify/widgets/spinner.dart';
 
-/// Opens the yearly Wrapped while its season is on and this year has plays.
+/// Opens the yearly Wrapped when the annual recap is available.
 class WrappedButton extends StatelessWidget {
   const WrappedButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final year = listeningStatsAnnualYear(now);
-    if (!isListeningStatsAnnualWindow(now) ||
-        !listeningLogService.hasPlaysIn(year)) {
+    if (!listeningStatsService.isAnnualRecapAvailable) {
       return const SizedBox.shrink();
     }
 
@@ -53,7 +49,9 @@ class WrappedButton extends StatelessWidget {
         child: FilledButton.icon(
           onPressed: () => context.push(NavigationManager.wrappedPath),
           icon: const Icon(FluentIcons.sparkle_24_filled),
-          label: Text(context.l10n!.wrappedOpen('$year')),
+          label: Text(
+            context.l10n!.wrappedOpen('${listeningStatsService.year}'),
+          ),
         ),
       ),
     );
@@ -69,10 +67,10 @@ class WrappedPage extends StatefulWidget {
 }
 
 class _WrappedPageState extends State<WrappedPage> {
-  final _year = listeningStatsAnnualYear(DateTime.now());
-  late final Future<WrappedSummary> _summary = listeningLogService
-      .playsIn(_year)
-      .then((plays) => buildWrappedSummary(plays, _year));
+  late final WrappedSummary _summary = buildWrappedSummary(
+    listeningStatsService.yearMonths,
+    listeningStatsService.year,
+  );
   final _pageController = PageController();
   final List<GlobalKey> _cardKeys = List.generate(6, (_) => GlobalKey());
   int _index = 0;
@@ -101,21 +99,9 @@ class _WrappedPageState extends State<WrappedPage> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: FutureBuilder<WrappedSummary>(
-          future: _summary,
-          builder: (context, snapshot) {
-            final summary = snapshot.data;
-            if (summary == null) {
-              return snapshot.hasError
-                  ? _buildMessage(context, context.l10n!.error)
-                  : const Center(child: Spinner());
-            }
-            if (summary.isEmpty) {
-              return _buildMessage(context, context.l10n!.wrappedNoPlays);
-            }
-            return _buildStories(context, summary);
-          },
-        ),
+        child: _summary.isEmpty
+            ? _buildMessage(context, context.l10n!.wrappedNoPlays)
+            : _buildStories(context, _summary),
       ),
     );
   }
@@ -355,17 +341,8 @@ class _MinutesCard extends StatelessWidget {
           ),
         ),
         Text(context.l10n!.minutesListened, style: _labelStyle),
-        const SizedBox(height: 32),
-        Text(
-          context.l10n!.wrappedPlaysSummary(
-            summary.plays,
-            summary.uniqueSongs,
-            summary.uniqueArtists,
-          ),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-        ),
         if (topMonth != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 32),
           Text(
             context.l10n!.wrappedTopMonth(
               DateFormat.MMMM(locale).format(DateTime(summary.year, topMonth)),
@@ -400,18 +377,9 @@ class _TopArtistCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: _headlineStyle,
         ),
-        const SizedBox(height: 8),
-        Text(
-          context.l10n!.wrappedPlays(artists.first.plays),
-          style: _labelStyle,
-        ),
         const SizedBox(height: 32),
         for (var i = 1; i < artists.length; i++)
-          _RankRow(
-            rank: i + 1,
-            title: artists[i].name,
-            subtitle: context.l10n!.wrappedPlays(artists[i].plays),
-          ),
+          _RankRow(rank: i + 1, title: artists[i].name),
       ],
     );
   }
@@ -576,7 +544,7 @@ class _SummaryCard extends StatelessWidget {
 class _RankRow extends StatelessWidget {
   const _RankRow({
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.rank,
     this.label,
     this.song,
@@ -585,7 +553,7 @@ class _RankRow extends StatelessWidget {
   final int? rank;
   final String? label;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final Map<String, dynamic>? song;
 
   @override
@@ -620,12 +588,13 @@ class _RankRow extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
-                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
               ],
             ),
           ),

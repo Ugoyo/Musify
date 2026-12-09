@@ -19,109 +19,18 @@
  *     please visit: https://github.com/gokadzev/Musify
  */
 
+import 'package:musify/utilities/listening_stats_utils.dart';
+
 const wrappedTopLimit = 5;
 
-/// Where a logged play comes from. Plays recorded by Musify use
-/// [ListeningEvent.musifySource]; plays imported from other services can be
-/// stored in the same log with their own source.
-class ListeningEvent {
-  ListeningEvent({
-    required this.songId,
-    required this.title,
-    required this.artist,
-    required this.playedAt,
-    required this.seconds,
-    this.image,
-    this.source = musifySource,
-  });
-
-  static const musifySource = 'musify';
-
-  /// Rebuilds an event from its stored map, or returns null if it is invalid.
-  static ListeningEvent? fromMap(dynamic raw) {
-    if (raw is! Map) return null;
-    final songId = raw['id']?.toString() ?? '';
-    final playedAt = raw['at'];
-    if (songId.isEmpty || playedAt is! int) return null;
-
-    final image = raw['img']?.toString();
-    return ListeningEvent(
-      songId: songId,
-      title: raw['t']?.toString() ?? '',
-      artist: raw['a']?.toString() ?? '',
-      playedAt: DateTime.fromMillisecondsSinceEpoch(playedAt),
-      seconds: raw['s'] is int ? raw['s'] as int : 0,
-      image: image == null || image.isEmpty ? null : image,
-      source: raw['src']?.toString() ?? musifySource,
-    );
-  }
-
-  final String songId;
-  final String title;
-  final String artist;
-  final DateTime playedAt;
-  final String? image;
-  final String source;
-
-  /// Seconds listened during this play. Grows while the play goes on.
-  int seconds;
-
-  /// Identifies one play, so a play written before it ended is replaced
-  /// instead of duplicated when it is written again.
-  String get key => '${playedAt.millisecondsSinceEpoch}|$source|$songId';
-
-  /// The log bucket (local day) this play is stored in.
-  String get dayKey => listeningLogDayKey(playedAt);
-
-  Map<String, dynamic> toMap() => {
-    'id': songId,
-    't': title,
-    'a': artist,
-    'at': playedAt.millisecondsSinceEpoch,
-    's': seconds,
-    if (image != null) 'img': image,
-    if (source != musifySource) 'src': source,
-  };
-
-  /// A song map that the rest of the app (song bars, artwork, playback) can use.
-  Map<String, dynamic> toSong() => {
-    'ytid': songId,
-    'title': title,
-    'artist': artist,
-    if (image != null) ...{
-      'image': image,
-      'lowResImage': image,
-      'highResImage': image,
-    },
-  };
-}
-
-String listeningLogDayKey(DateTime date) =>
-    '${date.year}-${date.month.toString().padLeft(2, '0')}-'
-    '${date.day.toString().padLeft(2, '0')}';
-
-/// Merges stored [plays] into [bucket], replacing plays with the same key.
-List<Map<String, dynamic>> mergeListeningLogBucket(
-  dynamic bucket,
-  Iterable<Map<String, dynamic>> plays,
-) {
-  final merged = <String, Map<String, dynamic>>{};
-  for (final raw in [if (bucket is List) ...bucket, ...plays]) {
-    final event = ListeningEvent.fromMap(raw);
-    if (event != null) merged[event.key] = event.toMap();
-  }
-
-  final list = merged.values.toList()
-    ..sort((a, b) => (a['at'] as int).compareTo(b['at'] as int));
-  return list;
-}
-
 class WrappedSongStat {
-  WrappedSongStat(this.song);
+  WrappedSongStat(this.song)
+    : plays = _readInt(song['playCount']),
+      seconds = _readInt(song['seconds']);
 
   final Map<String, dynamic> song;
-  int plays = 0;
-  int seconds = 0;
+  final int plays;
+  final int seconds;
 }
 
 class WrappedArtistStat {
@@ -136,9 +45,6 @@ class WrappedSummary {
   const WrappedSummary({
     required this.year,
     required this.totalSeconds,
-    required this.plays,
-    required this.uniqueSongs,
-    required this.uniqueArtists,
     required this.topSongs,
     required this.topArtists,
     required this.topSongByMonth,
@@ -147,9 +53,6 @@ class WrappedSummary {
 
   final int year;
   final int totalSeconds;
-  final int plays;
-  final int uniqueSongs;
-  final int uniqueArtists;
   final List<WrappedSongStat> topSongs;
   final List<WrappedArtistStat> topArtists;
 
@@ -161,87 +64,73 @@ class WrappedSummary {
 
   int get totalMinutes => totalSeconds ~/ Duration.secondsPerMinute;
 
-  bool get isEmpty => plays == 0;
+  bool get isEmpty => topSongs.isEmpty;
 }
 
-/// Builds the yearly Wrapped from logged plays. Songs and artists are ranked
-/// by play count, then listening time, as Spotify Wrapped does.
+/// Builds the yearly Wrapped from the Time Machine months of [year]
+/// (month key such as `2026-03` to that month's stats).
+///
+/// Finished months only keep their top songs, so artists are ranked from
+/// those songs, which is what decides the top anyway.
 WrappedSummary buildWrappedSummary(
-  Iterable<ListeningEvent> events,
+  Map<String, dynamic> months,
   int year, {
   int limit = wrappedTopLimit,
 }) {
-  final songs = <String, WrappedSongStat>{};
   final artists = <String, WrappedArtistStat>{};
-  final monthSongs = <int, Map<String, WrappedSongStat>>{};
-  final monthSeconds = <int, int>{};
+  final topSongByMonth = <int, WrappedSongStat>{};
   var totalSeconds = 0;
-  var plays = 0;
-
-  void count(WrappedSongStat stat, ListeningEvent event) {
-    stat
-      ..plays += 1
-      ..seconds += event.seconds;
-  }
-
-  for (final event in events) {
-    if (event.playedAt.year != year) continue;
-    plays++;
-    totalSeconds += event.seconds;
-    final month = event.playedAt.month;
-    monthSeconds[month] = (monthSeconds[month] ?? 0) + event.seconds;
-
-    count(
-      songs.putIfAbsent(event.songId, () => WrappedSongStat(event.toSong())),
-      event,
-    );
-    count(
-      monthSongs
-          .putIfAbsent(month, () => {})
-          .putIfAbsent(event.songId, () => WrappedSongStat(event.toSong())),
-      event,
-    );
-
-    final artist = event.artist.trim();
-    if (artist.isNotEmpty) {
-      artists.putIfAbsent(artist.toLowerCase(), () => WrappedArtistStat(artist))
-        ..plays += 1
-        ..seconds += event.seconds;
-    }
-  }
-
-  int compare(int playsA, int secondsA, int playsB, int secondsB) {
-    final byPlays = playsB.compareTo(playsA);
-    return byPlays != 0 ? byPlays : secondsB.compareTo(secondsA);
-  }
-
-  List<WrappedSongStat> rankSongs(Iterable<WrappedSongStat> stats) =>
-      stats.toList()
-        ..sort((a, b) => compare(a.plays, a.seconds, b.plays, b.seconds));
-
   int? topMonth;
-  for (final entry in monthSeconds.entries) {
-    if (topMonth == null || entry.value > monthSeconds[topMonth]!) {
-      topMonth = entry.key;
+  var topMonthSeconds = 0;
+
+  for (final entry in months.entries) {
+    final month = int.tryParse(entry.key.split('-').last);
+    final stats = entry.value is Map
+        ? Map<String, dynamic>.from(entry.value as Map)
+        : null;
+    if (month == null || stats == null) continue;
+
+    final seconds = monthTotalSeconds(stats);
+    totalSeconds += seconds;
+    if (seconds > topMonthSeconds) {
+      topMonth = month;
+      topMonthSeconds = seconds;
+    }
+
+    final songs = sortedListeningSongs(
+      stats['songs'] is Map
+          ? Map<String, dynamic>.from(stats['songs'] as Map)
+          : null,
+    );
+    if (songs.isNotEmpty) topSongByMonth[month] = WrappedSongStat(songs.first);
+
+    for (final song in songs) {
+      final artist = song['artist']?.toString().trim() ?? '';
+      if (artist.isEmpty) continue;
+      artists.putIfAbsent(artist.toLowerCase(), () => WrappedArtistStat(artist))
+        ..plays += _readInt(song['playCount'])
+        ..seconds += _readInt(song['seconds']);
     }
   }
+
+  final rankedArtists = artists.values.toList()
+    ..sort((a, b) {
+      final byPlays = b.plays.compareTo(a.plays);
+      return byPlays != 0 ? byPlays : b.seconds.compareTo(a.seconds);
+    });
 
   return WrappedSummary(
     year: year,
     totalSeconds: totalSeconds,
-    plays: plays,
-    uniqueSongs: songs.length,
-    uniqueArtists: artists.length,
-    topSongs: rankSongs(songs.values).take(limit).toList(),
-    topArtists:
-        (artists.values.toList()
-              ..sort((a, b) => compare(a.plays, a.seconds, b.plays, b.seconds)))
-            .take(limit)
-            .toList(),
-    topSongByMonth: {
-      for (final entry in monthSongs.entries)
-        entry.key: rankSongs(entry.value.values).first,
-    },
+    topSongs: annualListeningSongsFromMonths(
+      months,
+      limit: limit,
+    ).map(WrappedSongStat.new).toList(),
+    topArtists: rankedArtists.take(limit).toList(),
+    topSongByMonth: topSongByMonth,
     topMonth: topMonth,
   );
 }
+
+int _readInt(dynamic value) =>
+    value is int ? value : int.tryParse(value?.toString() ?? '') ?? 0;
