@@ -83,10 +83,12 @@ if tap_text "Choose files" 2; then
     tap_text "Downloads" 1 && sleep 3
   fi
   if tap_text "musify-demo-exports.zip" 3; then
-    sleep 3
-    # Multiple selection: a tap only selects, "Select" confirms.
-    tap_text "Select" 1 || tap_text "SELECT" 1 || tap_text "Open" 1
-    sleep 15
+    sleep 12
+    # With multiple selection a tap may only select the file.
+    if ! find_text "plays imported" 1 >/dev/null; then
+      tap_text "Select" 1 || tap_text "SELECT" 1
+      sleep 12
+    fi
     shot 05-import-result
     find_text "plays imported" 1 >/dev/null && imported=1
   fi
@@ -123,6 +125,8 @@ sleep 8
 tap_text "All sources" 1 && sleep 2 && shot 20-source-menu
 tap_text "Spotify" 1 && sleep 4 && shot 21-spotify-only
 adb shell input tap 950 1200 && sleep 3 && shot 22-spotify-minutes
+adb shell input tap 950 1200 && sleep 3
+adb shell input tap 950 1200 && sleep 3 && shot 22b-spotify-top-songs
 tap_text "Spotify" 1 && sleep 2
 tap_text "YouTube Music" 1 && sleep 4 && shot 23-youtube-music-only
 adb shell input tap 950 1200 && sleep 3 && shot 24-youtube-music-minutes
