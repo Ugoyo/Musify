@@ -56,7 +56,7 @@ def center(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-BLOCKERS = {"isn't responding": "Wait", "Check for Updates?": "No"}
+BLOCKERS = {"isn't responding": "Close app", "Check for Updates?": "No"}
 
 
 def clear_blockers(ns):
@@ -120,6 +120,8 @@ def run(name, fn):
 
 
 time.sleep(30)
+# CI emulator only: its launcher keeps raising ANR dialogs over the app.
+adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
 adb("push", TRACK, f"/sdcard/Music/{NAME}")
 adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
     "-d", f"file:///sdcard/Music/{NAME}")
