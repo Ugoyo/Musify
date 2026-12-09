@@ -77,6 +77,29 @@ void main() {
     expect(children.single.playable, isFalse);
   });
 
+  test('a downloaded cover reaches the car through the artwork provider', () {
+    final uri = carArtUri(
+      Uri.file(
+        '/data/user/0/com.gokadzev.musify/app_flutter/Musify/artworks/abc_123.jpg',
+      ),
+      packageName: 'com.gokadzev.musify.debug',
+    );
+    expect(
+      uri.toString(),
+      'content://com.gokadzev.musify.debug.artwork/abc_123.jpg',
+    );
+  });
+
+  test('covers the car can already open are left alone', () {
+    final online = Uri.parse('https://i.ytimg.com/vi/abc/hqdefault.jpg');
+    expect(carArtUri(online, packageName: 'com.gokadzev.musify'), online);
+    final elsewhere = Uri.file('/storage/emulated/0/Music/cover.jpg');
+    expect(carArtUri(elsewhere, packageName: 'com.gokadzev.musify'), elsewhere);
+    final downloaded = Uri.file('/data/Musify/artworks/abc.jpg');
+    expect(carArtUri(downloaded, packageName: null), downloaded);
+    expect(carArtUri(null, packageName: 'com.gokadzev.musify'), isNull);
+  });
+
   test('queue item media IDs resolve back to their song', () async {
     host.queue.add(_song());
 
