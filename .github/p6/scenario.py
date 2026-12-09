@@ -202,24 +202,41 @@ def link_from_search():
     shot("linked-toast")
 
 
+def positions():
+    out = adb("shell", "dumpsys", "media_session")
+    return re.findall(r"state=PlaybackState \{state=(\w+)\(\d+\), position=(\d+)", out)
+
+
 def play_linked():
-    time.sleep(3)
-    ns = [n for n in nodes() if "clair de lune" in label(n).lower() and n.get("clickable") == "true"]
-    target = ns[0] if ns else find("Clair de Lune")
-    adb("shell", "input", "tap", *map(str, center(target)))
-    time.sleep(10)
-    print("media session states:", media_state(), flush=True)
-    shot("playing-mini-player")
-    nodes_now = nodes()
-    mini = [n for n in nodes_now if "debussy" in label(n).lower() or "clair" in label(n).lower()]
+    adb("shell", "input", "keyevent", "111")
+    time.sleep(1)
+    # No network from here on: only the linked local file can play.
+    adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+    adb("shell", "svc", "wifi", "disable")
+    adb("shell", "svc", "data", "disable")
+    time.sleep(5)
+    print("ping while offline:", adb("shell", "ping", "-c", "1", "-W", "2", "8.8.8.8")[-120:], flush=True)
+    rows = [n for n in nodes() if "clair de lune\ndebussy" in label(n).lower()
+            and n.get("class") != "android.widget.EditText"]
+    adb("shell", "input", "tap", *map(str, center(rows[0])))
+    time.sleep(8)
+    first = positions()
+    time.sleep(6)
+    second = positions()
+    print("offline playback, positions 6 s apart:", first, second, flush=True)
+    shot("offline-playing")
+    mini = [n for n in nodes() if "clair de lune" in label(n).lower() and bounds(n)[1] > 1800]
     if mini:
         adb("shell", "input", "tap", *map(str, center(mini[-1])))
         time.sleep(3)
-    shot("now-playing")
-    print("media session states:", media_state(), flush=True)
+    shot("offline-now-playing")
     print(adb("logcat", "-d", "-s", "flutter"), flush=True)
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
+    adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
+    adb("shell", "svc", "wifi", "enable")
+    adb("shell", "svc", "data", "enable")
+    time.sleep(3)
 
 
 def unlink_menu():
