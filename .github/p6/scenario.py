@@ -139,14 +139,16 @@ for _ in range(5):
 
 
 def enable_local_files():
-    tap("Settings")
+    tap("Tab 4 of 4")
     find("Show local files", scroll=True)
     tap("Show local files", x=980)
     shot("settings-local-files-on")
 
 
 def import_track():
-    tap("Library")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    tap("Tab 3 of 4")
     tap("Local files", scroll=True)
     tap("Add files")
     time.sleep(3)
@@ -181,10 +183,9 @@ def import_track():
 
 
 def link_from_search():
-    for _ in range(3):
-        adb("shell", "input", "keyevent", "4")
-        time.sleep(1)
-    tap("Search")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    tap("Tab 2 of 4")
     field = [n for n in nodes() if n.get("class") == "android.widget.EditText"]
     adb("shell", "input", "tap", *map(str, center(field[0])))
     time.sleep(1)
