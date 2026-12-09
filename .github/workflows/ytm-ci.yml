@@ -1,0 +1,70 @@
+# Fork-only CI for feat/ytm-history (never part of the upstream PR).
+name: ytm-history CI
+on:
+  push:
+    branches: [ci/ytm-history, ci/ytm-history-2]
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Shared debug key
+        run: |
+          mkdir -p ~/.android
+          echo "${{ secrets.DEBUG_KEYSTORE_B64 }}" | base64 -d > ~/.android/debug.keystore
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '17.x'
+      - name: Resolve Flutter version
+        run: |
+          echo "FLUTTER_VERSION=$(sed -n 's/^  flutter: \^*//p' pubspec.yaml)" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter pub get
+      - run: flutter analyze .
+      - run: dart format --output=none --set-exit-if-changed lib/services/youtube_music lib/screens/youtube_music_account_page.dart lib/screens/youtube_music_login_page.dart test/ytm_history_test.dart packages/secure_web_session/lib
+      - run: flutter test
+      - run: flutter build apk --debug --flavor github
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Musify-ytm-history-debug.apk
+          path: build/app/outputs/flutter-apk/app-github-debug.apk
+      # Lighter for a slow local emulator: AOT-compiled, x86_64 only.
+      - run: flutter build apk --profile --flavor github --target-platform android-x64
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Musify-ytm-history-profile-x64.apk
+          path: build/app/outputs/flutter-apk/app-github-profile.apk
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev pulseaudio xvfb
+      - name: Resolve Flutter version
+        shell: bash
+        run: |
+          echo "FLUTTER_VERSION=$(sed -n 's/^  flutter: \^*//p' pubspec.yaml)" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: flutter pub get
+      - run: flutter build ${{ matrix.platform }} --release
