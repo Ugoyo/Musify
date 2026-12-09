@@ -102,7 +102,15 @@ def media_state():
 failures = []
 
 
+def settle():
+    for _ in range(6):
+        if not clear_blockers(nodes()):
+            return
+        time.sleep(2)
+
+
 def run(name, fn):
+    settle()
     try:
         fn()
     except Exception as e:  # keep going: later screenshots are still useful
@@ -133,12 +141,11 @@ def enable_local_files():
 
 
 def import_track():
-    adb("shell", "input", "keyevent", "4")
-    time.sleep(1)
     tap("Library")
     tap("Local files", scroll=True)
     tap("Add files")
     time.sleep(3)
+    settle()
     shot("picker")
     try:
         target = find("Clair de Lune", timeout=8)
