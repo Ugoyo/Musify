@@ -77,7 +77,8 @@ def find(text, timeout=20, scroll=False, last=False):
         ns = nodes()
         if clear_blockers(ns):
             continue
-        hits = [n for n in ns if text.lower() in label(n).lower()]
+        hits = [n for n in ns if (label(n).strip().lower() == text[1:].lower()
+                if text.startswith("=") else text.lower() in label(n).lower())]
         if hits:
             return hits[-1] if last else hits[0]
         if scroll:
@@ -160,7 +161,7 @@ def import_track():
     adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
     time.sleep(2)
     shot("picker-selected")
-    tap("Select", timeout=10, last=True)
+    tap("=Select", timeout=10)
     time.sleep(3)
     find("Debussy", timeout=20)
     time.sleep(2)
