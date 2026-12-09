@@ -44,7 +44,7 @@ def run(label, apk):
             break
         time.sleep(15)
     print(f"[{label}] bmgr:", out, flush=True)
-    found = adb("shell", "find /data/cache/backup /cache/backup -type f 2>/dev/null", check=False)
+    found = adb("shell", f"find / -type f -name {PKG} 2>/dev/null | grep -v /proc/", check=False)
     print(f"[{label}] transport files:", found, flush=True)
     archive = next((l.strip() for l in found.splitlines() if l.strip().endswith(PKG)), BACKUP)
     # The archive is a tar stream; read the member names straight from it.
