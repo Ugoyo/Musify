@@ -27,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:musify/extensions/l10n.dart';
 import 'package:musify/services/listening_stats_service.dart';
 import 'package:musify/services/router_service.dart';
+import 'package:musify/utilities/listening_history_import.dart';
 import 'package:musify/utilities/recap_share.dart';
 import 'package:musify/utilities/wrapped_utils.dart';
 import 'package:musify/widgets/no_artwork_cube.dart';
@@ -66,10 +67,41 @@ class WrappedPage extends StatefulWidget {
 }
 
 class _WrappedPageState extends State<WrappedPage> {
-  late final WrappedSummary _summary = buildWrappedSummary(
-    listeningStatsService.yearMonths,
-    listeningStatsService.year,
-  );
+  static const _musify = 'musify';
+
+  final _imported = listeningStatsService.importedYearMonths;
+
+  /// The source shown, or null for every source together.
+  String? _source;
+  late WrappedSummary _summary = _summaryOf(_source);
+
+  WrappedSummary _summaryOf(String? source) =>
+      buildWrappedSummary(switch (source) {
+        null => combineListeningMonths(
+          listeningStatsService.yearMonths,
+          _imported.values,
+        ),
+        _musify => listeningStatsService.yearMonths,
+        _ => _imported[source] ?? const {},
+      }, listeningStatsService.year);
+
+  /// The sources of the shown plays, for the story footer.
+  List<String> get _shownSources => [
+    if (_source == null || _source == _musify)
+      if (listeningStatsService.yearMonths.isNotEmpty) _musify,
+    for (final source in _imported.keys)
+      if (_source == null || _source == source) source,
+  ];
+
+  void _showSource(String? source) {
+    setState(() {
+      _source = source;
+      _summary = _summaryOf(source);
+      _index = 0;
+    });
+    if (_pageController.hasClients) _pageController.jumpToPage(0);
+  }
+
   final _pageController = PageController();
   final List<GlobalKey> _cardKeys = List.generate(6, (_) => GlobalKey());
   int _index = 0;
@@ -138,7 +170,12 @@ class _WrappedPageState extends State<WrappedPage> {
   Widget _buildStories(BuildContext context, WrappedSummary summary) {
     final cards = [
       _IntroCard(summary: summary),
-      _MinutesCard(summary: summary),
+      _MinutesCard(
+        summary: summary,
+        isEstimated: _shownSources.contains(
+          ListeningHistorySource.youtubeMusic,
+        ),
+      ),
       _TopArtistCard(summary: summary),
       _TopSongsCard(summary: summary),
       _MonthsCard(summary: summary),
@@ -182,6 +219,7 @@ class _WrappedPageState extends State<WrappedPage> {
             ],
           ),
         ),
+        if (_imported.isNotEmpty) _buildSourcePicker(context),
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -202,6 +240,7 @@ class _WrappedPageState extends State<WrappedPage> {
                   key: _cardKeys[index],
                   child: _StoryCard(
                     year: summary.year,
+                    sources: _shownSources,
                     colors: gradients[index],
                     borderRadius: isMobile ? 20.0 : 32.0,
                     child: cards[index],
@@ -226,6 +265,50 @@ class _WrappedPageState extends State<WrappedPage> {
       ],
     );
   }
+
+  /// Shows one service's plays, or all of them, when plays were imported.
+  Widget _buildSourcePicker(BuildContext context) {
+    final sources = [
+      if (listeningStatsService.yearMonths.isNotEmpty) _musify,
+      ..._imported.keys,
+    ];
+    String name(String? source) => source == null
+        ? context.l10n!.allListeningSources
+        : ListeningHistorySource.names[source] ?? 'Musify';
+
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: PopupMenuButton<String>(
+        tooltip: '',
+        initialValue: _source ?? '',
+        onSelected: (source) => _showSource(source.isEmpty ? null : source),
+        itemBuilder: (_) => [
+          for (final source in [null, ...sources])
+            PopupMenuItem(value: source ?? '', child: Text(name(source))),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                name(_source),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Icon(
+                FluentIcons.chevron_down_16_filled,
+                size: 16,
+                color: Colors.white,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _CloseButton extends StatelessWidget {
@@ -245,12 +328,17 @@ class _CloseButton extends StatelessWidget {
 class _StoryCard extends StatelessWidget {
   const _StoryCard({
     required this.year,
+    required this.sources,
     required this.colors,
     required this.child,
     this.borderRadius = 28,
   });
 
   final int year;
+
+  /// Where the plays come from, shown on shared images when it is not only
+  /// Musify.
+  final List<String> sources;
   final List<Color> colors;
   final Widget child;
   final double borderRadius;
@@ -296,9 +384,25 @@ class _StoryCard extends StatelessWidget {
                       size: 18,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'Musify Wrapped · $year',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    Expanded(
+                      child: Text(
+                        [
+                          'Musify Wrapped · $year',
+                          if (sources.any(
+                            ListeningHistorySource.names.containsKey,
+                          ))
+                            sources
+                                .map(
+                                  (s) =>
+                                      ListeningHistorySource.names[s] ??
+                                      'Musify',
+                                )
+                                .join(' + '),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ],
                 ),
@@ -348,9 +452,12 @@ class _IntroCard extends StatelessWidget {
 }
 
 class _MinutesCard extends StatelessWidget {
-  const _MinutesCard({required this.summary});
+  const _MinutesCard({required this.summary, required this.isEstimated});
 
   final WrappedSummary summary;
+
+  /// Imported YouTube Music plays have no listening time.
+  final bool isEstimated;
 
   @override
   Widget build(BuildContext context) {
@@ -369,6 +476,11 @@ class _MinutesCard extends StatelessWidget {
           ),
         ),
         Text(context.l10n!.minutesListened, style: _labelStyle),
+        if (isEstimated)
+          Text(
+            context.l10n!.wrappedEstimatedTime,
+            style: const TextStyle(fontSize: 13),
+          ),
         if (topMonth != null) ...[
           const SizedBox(height: 32),
           Text(
