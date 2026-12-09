@@ -23,11 +23,17 @@ def adb(*args, check=True):
 def run(label, apk):
     adb("uninstall", PKG, check=False)  # only the debug test app
     adb("install", "-r", "-g", apk)
-    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-    time.sleep(20)
-    adb("shell", "am", "force-stop", PKG)
+    print(f"[{label}] launch:", adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1", check=False).strip(), flush=True)
+    # Wait for the app to open its boxes, then leave it in the background
+    # (a force-stopped package is skipped by the backup).
+    for _ in range(12):
+        time.sleep(5)
+        if "usernobackup" in adb("shell", "run-as", PKG, "ls", "app_flutter/Musify", check=False):
+            break
+    adb("shell", "input", "keyevent", "3")
+    time.sleep(3)
     print(f"[{label}] Hive files in the app:", flush=True)
-    print(adb("shell", "run-as", PKG, "sh", "-c", "'cd app_flutter && ls -1 Musify/*.hive *.hive 2>/dev/null'", check=False), flush=True)
+    print(adb("shell", "run-as", PKG, "ls", "app_flutter", "app_flutter/Musify", check=False), flush=True)
     # A debug build unpacks its Dart kernel into app_flutter/flutter_assets,
     # which alone exceeds the backup quota; release builds have no such folder.
     adb("shell", "run-as", PKG, "rm", "-rf", "app_flutter/flutter_assets")
