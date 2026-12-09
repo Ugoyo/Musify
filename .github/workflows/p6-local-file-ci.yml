@@ -53,6 +53,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          ram-size: 4096M
+          cores: 3
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -no-boot-anim
           script: python3 .github/p6/scenario.py app-github-debug.apk "Clair de Lune.mp3"
       - uses: actions/upload-artifact@v5
         if: always()

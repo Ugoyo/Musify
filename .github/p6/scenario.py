@@ -119,7 +119,10 @@ def run(name, fn):
         shot(f"failed-{name}")
 
 
+while adb("shell", "getprop", "sys.boot_completed").strip() != "1":
+    time.sleep(2)
 time.sleep(30)
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 # CI emulator only: its launcher keeps raising ANR dialogs over the app.
 adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
 adb("push", TRACK, f"/sdcard/Music/{NAME}")
