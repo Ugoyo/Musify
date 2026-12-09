@@ -146,8 +146,6 @@ def enable_local_files():
 
 
 def import_track():
-    adb("shell", "input", "keyevent", "4")
-    time.sleep(2)
     tap("Tab 3 of 4")
     tap("Local files", scroll=True)
     tap("Add files")
