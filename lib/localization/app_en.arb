@@ -342,22 +342,6 @@
       }
     }
   },
-  "@wrappedPlaysSummary": {
-    "placeholders": {
-      "plays": {
-        "type": "int",
-        "format": "decimalPattern"
-      },
-      "songs": {
-        "type": "int",
-        "format": "decimalPattern"
-      },
-      "artists": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "@wrappedTopMonth": {
     "placeholders": {
       "month": {
@@ -494,7 +478,6 @@
   "wrappedNoPlays": "Your Wrapped will show up here once you have listened to some music this year",
   "wrappedOpen": "Your {year} Wrapped",
   "wrappedPlays": "{count, plural, =1{1 play} other{{count} plays}}",
-  "wrappedPlaysSummary": "{plays} plays · {songs} songs · {artists} artists",
   "wrappedSongOfTheMonth": "Song of the month",
   "wrappedTopArtist": "Your top artist",
   "wrappedTopArtists": "Top artists",
