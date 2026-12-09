@@ -37,7 +37,7 @@ tap_text() { local at; at=$(find_text "$1") && adb shell input tap $at; }
 
 adb install -r app-github-debug.apk
 adb shell run-as $PKG mkdir -p app_flutter/Musify
-for f in listeninglog.hive user.hive; do
+for f in user.hive; do
   adb push "seed/$f" "/data/local/tmp/$f"
   adb shell run-as $PKG cp "/data/local/tmp/$f" "app_flutter/Musify/$f"
 done
