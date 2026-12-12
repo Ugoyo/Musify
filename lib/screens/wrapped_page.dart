@@ -634,6 +634,7 @@ class _MinutesCard extends StatelessWidget {
         if (isEstimated)
           Text(
             context.l10n!.wrappedEstimatedTime,
+            textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 13),
           ),
         if (topMonth != null) ...[
