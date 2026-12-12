@@ -109,7 +109,7 @@ else
 fi
 sleep 8
 year=$(date +%Y)
-for card in 1 2 3 4 5 6; do
+for card in 1 2 3 4 5 6 7; do
   shot "1$card-card-all-sources"
   adb shell input tap 950 1200
   sleep 3

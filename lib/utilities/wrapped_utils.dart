@@ -42,6 +42,8 @@ class WrappedArtistStat {
   int seconds = 0;
 }
 
+enum WrappedRepeatLevel { takeover, clearFavorite, neckAndNeck, soloFavorite }
+
 class WrappedSummary {
   const WrappedSummary({
     required this.year,
@@ -66,6 +68,32 @@ class WrappedSummary {
   int get totalMinutes => totalSeconds ~/ Duration.secondsPerMinute;
 
   bool get isEmpty => topSongs.isEmpty;
+
+  WrappedRepeatLevel get repeatLevel {
+    if (topSongs.length < 2 || topSongs[1].plays <= 0) {
+      return WrappedRepeatLevel.soloFavorite;
+    }
+
+    final topPlays = topSongs.first.plays;
+    final runnerUpPlays = topSongs[1].plays;
+    if (topPlays == runnerUpPlays) return WrappedRepeatLevel.neckAndNeck;
+    if (topPlays >= runnerUpPlays * 2) return WrappedRepeatLevel.takeover;
+    return WrappedRepeatLevel.clearFavorite;
+  }
+
+  int get topSongMonthCount {
+    if (topSongs.isEmpty) return 0;
+    // Songs imported from other services have no YouTube id.
+    String idOf(WrappedSongStat stat) =>
+        stat.song['ytid']?.toString() ??
+        listeningMatchKey(
+          stat.song['title']?.toString() ?? '',
+          stat.song['artist']?.toString() ?? '',
+        );
+
+    final songId = idOf(topSongs.first);
+    return topSongByMonth.values.where((song) => idOf(song) == songId).length;
+  }
 }
 
 /// Builds the yearly Wrapped from the Time Machine months of [year]
