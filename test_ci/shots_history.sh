@@ -58,6 +58,8 @@ open_import_page() {
   sleep 3
 }
 
+# The emulator launcher may stop responding: keep its dialog off the screen.
+adb shell settings put global hide_error_dialogs 1
 adb install -r app-github-debug.apk
 push_data seed/app
 adb push seed/musify-demo-exports.zip /sdcard/Download/musify-demo-exports.zip
